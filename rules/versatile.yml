@@ -233,3 +233,228 @@ rules:
       - metavariable-regex:
           metavariable: $CB
           regex: ^(?![\s\S]*\b(flushSync\s*\(|new\s+Promise\b|await\b))(\{[\s\S]*\bupdate\s*:\s*)?(async\s+)?(function\b|\(|[A-Za-z_$][\w$]*\s*=>)
+
+  - id: error-classified-by-text-go
+    message: An error is classified by its text, which breaks as soon as the message or a wrapped cause changes. Compare with errors.Is or errors.As against a sentinel or typed error, or check a typed code.
+    severity: WARNING
+    languages: [go]
+    metadata:
+      category: correctness
+    paths:
+      exclude: ["*_test.go"]
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: strings.$FN($E.Error(), ...)
+              - pattern: strings.$FN(strings.ToLower($E.Error()), ...)
+              - pattern: strings.$FN(strings.ToUpper($E.Error()), ...)
+          - metavariable-regex:
+              metavariable: $FN
+              regex: ^(Contains|ContainsAny|HasPrefix|HasSuffix|EqualFold|Index)$
+      - pattern: $E.Error() == $S
+      - pattern: $S == $E.Error()
+      - pattern: $E.Error() != $S
+      - pattern: $S != $E.Error()
+      - pattern: |
+          switch $E.Error() {
+          case $S:
+            ...
+          }
+
+  - id: error-message-from-cause-go
+    message: A new error takes its message from its cause, so driver or library text reaches callers and the cause chain is lost. Give the new error a stable message of its own and keep the cause wrapped with %w or an Unwrap method.
+    severity: WARNING
+    languages: [go]
+    metadata:
+      category: correctness
+      cwe: "CWE-209: Generation of Error Message Containing Sensitive Information"
+    pattern-either:
+      - pattern: errors.New($ERR.Error())
+      - pattern: fmt.Errorf($ERR.Error())
+      - pattern: status.Error($CODE, $ERR.Error())
+      - patterns:
+          - pattern-either:
+              - pattern: fmt.Errorf("$FMT", ..., $ERR.Error(), ...)
+              - pattern: status.Errorf($CODE, "$FMT", ..., $ERR.Error(), ...)
+          - metavariable-regex:
+              metavariable: $FMT
+              regex: ^(?![\s\S]*%w)
+      - patterns:
+          - pattern: $NEW(..., $ERR.Error(), ...)
+          - metavariable-regex:
+              metavariable: $NEW
+              regex: ^([\w.]*\.)?([Nn]ew\w*Err(or)?\w*|Err[A-Z]\w*)$
+      - patterns:
+          - pattern: "$TYPE{..., $FIELD: $ERR.Error(), ...}"
+          - metavariable-regex:
+              metavariable: $TYPE
+              regex: (?i)^[\w.]*err
+          - metavariable-regex:
+              metavariable: $FIELD
+              regex: ^(Message|Msg|Detail|Details|Reason|Description)$
+
+  - id: gorm-limit-without-order-go
+    message: A query limits or pages its rows without an ORDER BY, so the database may return different rows on each run and pages can skip or repeat rows. Order by a unique key in the same query, such as .Order("id") or ORDER BY id.
+    severity: WARNING
+    languages: [go]
+    metadata:
+      category: correctness
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: $Q.Take($DEST)
+              - patterns:
+                  - pattern-either:
+                      - pattern: $Q.Find(...)
+                      - pattern: $Q.Scan(...)
+                      - pattern: $Q.Pluck(...)
+                      - pattern: $Q.Rows()
+                  - metavariable-regex:
+                      metavariable: $Q
+                      regex: '[\s\S]*\.(Limit|Offset)\('
+          - metavariable-regex:
+              metavariable: $Q
+              regex: ^(?![\s\S]*\.Order\()(?![\s\S]*\.Where\(\s*"(\w+\.)?id\s*=\s*\?")
+      - patterns:
+          - pattern: '"$SQL"'
+          - metavariable-regex:
+              metavariable: $SQL
+              regex: (?is)^(?![\s\S]*\border\s+by\b)(?![\s\S]*\bselect\s+1\b)(?![\s\S]*\bwhere\s+(\w+\.)?id\s*=)[\s\S]*\bselect\b[\s\S]*\blimit\b
+
+  - id: json-roundtrip-through-map-go
+    message: JSON is decoded into a generic map and encoded again, which turns every number into float64 (large integers lose precision) and reorders the keys. Keep the raw bytes in a json.RawMessage, or decode into a typed struct.
+    severity: WARNING
+    languages: [go]
+    metadata:
+      category: correctness
+    patterns:
+      - pattern-either:
+          - pattern-inside: |
+              var $M map[string]$V
+              ...
+          - pattern-inside: |
+              $M := map[string]$V{}
+              ...
+          - pattern-inside: |
+              $M := make(map[string]$V)
+              ...
+      - metavariable-regex:
+          metavariable: $V
+          regex: ^(any|interface\{\})$
+      - pattern-either:
+          - pattern-inside: |
+              json.Unmarshal($B, &$M)
+              ...
+          - pattern-inside: |
+              $ERR := json.Unmarshal($B, &$M)
+              ...
+          - pattern-inside: |
+              $ERR = json.Unmarshal($B, &$M)
+              ...
+          - pattern-inside: |
+              if $ERR := json.Unmarshal($B, &$M); $C {
+                ...
+              }
+              ...
+          - pattern-inside: |
+              if json.Unmarshal($B, &$M) != nil {
+                ...
+              }
+              ...
+      - pattern: json.Marshal($M)
+
+  - id: ceil-of-scaled-float-go
+    message: A float is scaled by a power of ten and rounded, the usual way to round money to cents, and float64 cannot hold most decimal amounts exactly, so totals drift by a cent. Keep amounts as integers in minor units (int64 cents) and convert to a decimal string only when formatting.
+    severity: WARNING
+    languages: [go]
+    metadata:
+      category: correctness
+    patterns:
+      - pattern-either:
+          - pattern: math.$FN($X * $N)
+          - pattern: math.$FN($N * $X)
+      - metavariable-regex:
+          metavariable: $FN
+          regex: ^(Ceil|Floor|Round|RoundToEven|Trunc)$
+      - metavariable-regex:
+          metavariable: $N
+          regex: ^(10+(\.0*)?|1e[1-9])$
+
+  - id: test-skip-on-env-go
+    message: A test skips itself when an environment variable is missing, so a misconfigured run reports green without running it. Fail the test when its dependency is absent, or put it behind a build tag that the run selects on purpose.
+    severity: WARNING
+    languages: [go]
+    metadata:
+      category: correctness
+    paths:
+      include: ["*_test.go"]
+    patterns:
+      - pattern-either:
+          - pattern-inside: |
+              if <... os.Getenv(...) ...> { ... }
+          - pattern-inside: |
+              if $V := os.Getenv(...); $C { ... }
+          - pattern-inside: |
+              if $V, $OK := os.LookupEnv(...); $C { ... }
+          - pattern-inside: |
+              $V := os.Getenv(...)
+              ...
+              if <... $V ...> { ... }
+          - pattern-inside: |
+              $V, $OK := os.LookupEnv(...)
+              ...
+              if <... $OK ...> { ... }
+      - pattern: $T.$SKIP(...)
+      - metavariable-regex:
+          metavariable: $SKIP
+          regex: ^(Skip|Skipf|SkipNow)$
+
+  - id: ddl-in-tests-go
+    message: A test creates or changes schema with its own DDL, so it can pass against tables that production never has. Build the test database by running the project's migrations.
+    severity: WARNING
+    languages: [go]
+    metadata:
+      category: correctness
+    paths:
+      include: ["*_test.go"]
+    patterns:
+      - pattern: '"$SQL"'
+      - metavariable-regex:
+          metavariable: $SQL
+          regex: (?i)[\s\S]*?\b(create\s+(unique\s+)?(table|index)|alter\s+table|drop\s+(table|index))\b
+
+  - id: retry-sleep-without-context-go
+    message: time.Sleep inside a loop ignores the function's context, so a cancelled or timed-out caller keeps waiting until the loop ends. Wait with select on ctx.Done() and a time.Timer (or time.After) instead.
+    severity: WARNING
+    languages: [go]
+    metadata:
+      category: correctness
+    patterns:
+      - pattern-either:
+          - pattern-inside: |
+              func $F(..., $CTX context.Context, ...) { ... }
+          - pattern-inside: |
+              func $F(..., $CTX context.Context, ...) $R { ... }
+          - pattern-inside: |
+              func ($RECV $T) $F(..., $CTX context.Context, ...) { ... }
+          - pattern-inside: |
+              func ($RECV $T) $F(..., $CTX context.Context, ...) $R { ... }
+          - pattern-inside: |
+              func(..., $CTX context.Context, ...) { ... }
+          - pattern-inside: |
+              func(..., $CTX context.Context, ...) $R { ... }
+      - pattern-inside: |
+          for ... { ... }
+      - pattern: time.Sleep(...)
+
+  - id: gorm-save-soft-delete-go
+    message: GORM Save writes every column and, when the update matches no row (for example a soft-deleted one), inserts with ON CONFLICT DO UPDATE, so it can overwrite concurrent changes and bring a soft-deleted row back. Use Create for new rows and Model(...).Where(...).Updates(...) for changes, which keeps the deleted_at IS NULL condition.
+    severity: WARNING
+    languages: [go]
+    metadata:
+      category: correctness
+    patterns:
+      - pattern: $DB.Save($X)
+      - metavariable-regex:
+          metavariable: $DB
+          regex: (?i)^(([\w.]*\.)?(db|tx|gdb|gormdb|orm|conn|database)$|[\s\S]*\.(WithContext|Session|Model|Table|Unscoped|Debug|Omit|Select|Clauses)\([\s\S]*\)$)

@@ -76,7 +76,7 @@ description = "Semgrep on the new findings since the merge base"
 run = """
 semgrep scan --metrics=off --disable-version-check --error --severity WARNING --severity ERROR \
   --config p/default --config p/secrets --config p/golang \
-  --config https://raw.githubusercontent.com/versatile-sh/semgrep-rules/v0.2.0/rules/versatile.yml \
+  --config https://raw.githubusercontent.com/versatile-sh/semgrep-rules/v0.3.0/rules/versatile.yml \
   --baseline-commit "$(git merge-base HEAD origin/main)"
 """
 ```
@@ -99,6 +99,17 @@ To see the whole debt, run the same command without `--baseline-commit`.
 | `shell-string-exec-go`, `-js`, `-py`, `-rs` | Go, TypeScript, JavaScript, Python, Rust | A shell (`sh -c`, `exec`, `shell: true`, `shell=True`) running a string built at runtime | Run the program directly with an argument list |
 | `logged-request-secrets-go`, `-js` | Go, TypeScript, JavaScript | A logger call that receives a request's whole headers, one header value, or the body | Log the fields you need |
 | `view-transition-without-flush-sync-js` | TypeScript, JavaScript | In a module that imports `react` or `react-dom`, `startViewTransition` with an inline callback that neither calls `flushSync` nor waits on a promise, so React commits after the new snapshot and the page jumps at the end | Prefer a CSS-only swap (`data-theme` on the root, CSS variables, no React state); if React state must change, `startViewTransition(() => flushSync(() => setTheme(next)))` |
+| `error-classified-by-text-go` | Go | `strings.Contains`, `HasPrefix`, `HasSuffix`, `EqualFold` or `Index` on `err.Error()`, an `err.Error() ==` comparison or a `switch err.Error()`, outside `*_test.go` | Classify with `errors.Is` or `errors.As` against a sentinel or typed error, or check a typed code |
+| `error-message-from-cause-go` | Go | A new error built from `err.Error()`: `errors.New`, `fmt.Errorf` without `%w`, `status.Error`, a `New...Error` constructor, or an error struct's `Message`/`Detail` field | Give the new error a stable message and keep the cause wrapped with `%w` or an `Unwrap` method |
+| `gorm-limit-without-order-go` | Go | A GORM `Take`, or a `Find`/`Scan`/`Pluck`/`Rows` chain with `Limit` or `Offset`, that has no `Order`; a SQL literal with `SELECT ... LIMIT` and no `ORDER BY`. `First` and `Last` order by primary key and are not reported | Order by a unique key in the same query: `.Order("id")`, `ORDER BY id` |
+| `json-roundtrip-through-map-go` | Go | JSON decoded into a `map[string]any` (or `map[string]interface{}`) and encoded again with `json.Marshal` in the same function, which turns numbers into `float64` and reorders keys | Keep the bytes in a `json.RawMessage`, or decode into a typed struct |
+| `ceil-of-scaled-float-go` | Go | `math.Ceil`, `Floor`, `Round`, `RoundToEven` or `Trunc` of a float multiplied by a power of ten, the float way to round money | Keep amounts as `int64` minor units and format them only at the edge |
+| `test-skip-on-env-go` | Go | In `*_test.go`, `t.Skip`, `Skipf` or `SkipNow` under an `if` on `os.Getenv` or `os.LookupEnv`, so a misconfigured run passes without running the test | Fail the test when its dependency is missing, or select it with a build tag |
+| `ddl-in-tests-go` | Go | In `*_test.go`, a string with `CREATE TABLE`, `CREATE [UNIQUE] INDEX`, `ALTER TABLE`, `DROP TABLE` or `DROP INDEX` | Build the test schema by running the project's migrations |
+| `retry-sleep-without-context-go` | Go | `time.Sleep` inside a `for` loop in a function or method that takes a `context.Context` | Wait with `select` on `ctx.Done()` and a `time.Timer` |
+| `gorm-save-soft-delete-go` | Go | GORM `Save` on a handle named like `db` or `tx`, or on a chain such as `.WithContext(ctx)`: it writes every column and, when the update matches no row, upserts, which can bring a soft-deleted row back | `Create` for new rows, `Model(...).Where(...).Updates(...)` for changes |
+
+Semgrep's default ignore list skips `*_test.go`. `test-skip-on-env-go` and `ddl-in-tests-go` report only in a repository whose own `.semgrepignore` (which replaces that list) does not exclude test files.
 
 Reading environment variables outside the composition root is not here: [go-lint](https://github.com/versatile-sh/go-lint) owns it.
 
