@@ -44,14 +44,18 @@ semgrep-rules is a single file, [`rules/versatile.yml`](rules/versatile.yml), th
   <img src="docs/assets/section-how-it-works-light.svg" alt="How it works" width="100%">
 </picture>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagram-gate-dark.svg">
-  <img src="docs/assets/diagram-gate-light.svg" alt="How the gate runs. Your repository&#x27;s check command, also run before a push, calls semgrep. Semgrep loads the registry packs for your languages and this repository&#x27;s rules file pinned to a tag. It takes the merge base with origin/main as the baseline, so only findings the branch adds count. With --error, any new WARNING or ERROR fails the check." width="100%">
-</picture>
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/diagram-system-phone-dark.svg">
+    <source media="(max-width: 600px)" srcset="docs/assets/diagram-system-phone-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagram-system-dark.svg">
+    <img src="docs/assets/diagram-system-light.svg" alt="How the gate works. Your repository&#x27;s check command, also run by its pre-push hook, calls semgrep scan. The scan loads the registry packs for your languages and rules/versatile.yml from a tag on GitHub. The merge base with origin/main is the baseline: findings that were already there are left alone, and a new WARNING or ERROR fails the check." width="100%">
+  </picture>
+</p>
 
-1. The repository's check command (and so its pre-push hook) runs its `semgrep` target.
-2. Semgrep loads the registry packs for the repository's languages and `rules/versatile.yml` at a pinned tag.
-3. `--baseline-commit` set to the merge base with `origin/main` makes Semgrep report only findings introduced since that commit.
+1. Your check command, also run by the pre-push hook, calls `semgrep scan`.
+2. The scan loads the registry packs for the repository's languages and `rules/versatile.yml` at a pinned tag.
+3. `--baseline-commit`, set to the merge base with `origin/main`, leaves old findings alone.
 4. `--error` turns any new `WARNING` or `ERROR` finding into a failed check.
 
 The baseline is the merge base, not a recorded file. A recorded file keyed on rule and line breaks every time a registry pack adds a rule, because the packs are not versioned; the merge base only ever compares the branch with its own starting point, so a pack update never fails a branch that did not touch the code.

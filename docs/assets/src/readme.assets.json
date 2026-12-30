@@ -73,70 +73,119 @@
   ],
   "diagrams": [
     {
-      "slug": "gate",
-      "kind": "pipeline",
-      "why": "The gate is four ordered steps of one scan, and its point is the baseline step that keeps old findings out, so a pipeline shows it.",
-      "label": "How the gate runs. Your repository's check command, also run before a push, calls semgrep. Semgrep loads the registry packs for your languages and this repository's rules file pinned to a tag. It takes the merge base with origin/main as the baseline, so only findings the branch adds count. With --error, any new WARNING or ERROR fails the check.",
-      "gap": 64,
-      "cards": [
+      "slug": "system",
+      "kind": "flow",
+      "why": "Every branch passes the same scan, and the baseline keeps old findings out.",
+      "says": [
+        "Only new findings ",
+        "fail you."
+      ],
+      "lede": "A repository's check runs one Semgrep scan with registry packs and this rules file at a tag, compared with where the branch left origin/main.",
+      "label": "How the gate works. Your repository's check command, also run by its pre-push hook, calls semgrep scan. The scan loads the registry packs for your languages and rules/versatile.yml from a tag on GitHub. The merge base with origin/main is the baseline: findings that were already there are left alone, and a new WARNING or ERROR fails the check.",
+      "zones": [
         {
-          "title": "check",
-          "sub": "make check",
-          "rows": [
-            "semgrep target",
-            [
-              "pre-push too",
-              "muted"
-            ]
+          "label": "Your repository",
+          "nodes": [
+            "branch",
+            "check"
           ]
         },
         {
-          "title": "load",
-          "sub": "rules",
-          "rows": [
-            "p/default",
-            "p/secrets",
-            "per language",
-            [
-              "versatile.yml",
-              "accent"
-            ]
-          ]
-        },
-        {
-          "title": "baseline",
-          "sub": "merge base",
-          "rows": [
-            "origin/main",
-            [
-              "old debt out",
-              "muted"
-            ]
-          ]
-        },
-        {
-          "title": "gate",
-          "sub": "--error",
-          "rows": [
-            [
-              "new findings",
-              "accent"
-            ],
-            "WARNING, ERROR",
-            "--metrics=off"
+          "label": "Rules, loaded at run time",
+          "nodes": [
+            "packs",
+            "rules"
           ]
         }
       ],
-      "arrows": [
+      "rows": [
         {
-          "label": ""
+          "nodes": [
+            {
+              "id": "branch",
+              "icon": "git-branch",
+              "title": "Your branch",
+              "sub": "the commits you made",
+              "tone": "strong"
+            },
+            {
+              "id": "check",
+              "icon": "list-checks",
+              "title": "Your check",
+              "sub": "also run by the pre-push hook"
+            },
+            {
+              "id": "packs",
+              "icon": "package",
+              "title": "Registry packs",
+              "sub": "p/default, p/secrets, one per language"
+            },
+            {
+              "id": "rules",
+              "icon": "file-code",
+              "title": "versatile.yml",
+              "sub": "shared rules, pinned by tag",
+              "code": true
+            }
+          ]
         },
         {
-          "label": ""
+          "bar": {
+            "id": "scan",
+            "icon": "scan-search",
+            "title": "semgrep scan",
+            "code": true,
+            "sub": "the one gate",
+            "notes": [
+              "baseline: merge base with origin/main",
+              "--error",
+              "--metrics=off"
+            ]
+          }
         },
         {
-          "label": "new",
-          "accent": true
+          "nodes": [
+            {
+              "id": "old",
+              "icon": "archive",
+              "title": "Old findings",
+              "sub": "already at the merge base, left alone"
+            },
+            {
+              "id": "new",
+              "icon": "circle-x",
+              "title": "Check fails",
+              "sub": "on a new WARNING or ERROR",
+              "tone": "accent"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "branch",
+          "to": "check"
+        },
+        {
+          "from": "check",
+          "to": "scan"
+        },
+        {
+          "from": "packs",
+          "to": "scan"
+        },
+        {
+          "from": "rules",
+          "to": "scan"
+        },
+        {
+          "from": "scan",
+          "to": "old",
+          "dash": true
+        },
+        {
+          "from": "scan",
+          "to": "new"
         }
       ]
     }
