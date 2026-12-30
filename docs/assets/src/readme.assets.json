@@ -14,7 +14,7 @@
     "baseline gate",
     "no login"
   ],
-  "heroLabel": "semgrep-rules: one Semgrep gate for every repository. Shared security rules, pinned by tag, checked so nothing gets worse.",
+  "heroLabel": "semgrep-rules: One Semgrep gate for every repository. Shared security rules, pinned by tag, checked so nothing gets worse.",
   "sections": [
     [
       "what-it-is",
@@ -140,5 +140,15 @@
         }
       ]
     }
-  ]
+  ],
+  "clay": {
+    "accent": "lime",
+    "scene": "scene-magnifier",
+    "lines": [
+      "One Semgrep gate for"
+    ],
+    "last": "every repository.",
+    "say": "Shared security rules, pinned by tag, checked so nothing gets worse."
+  },
+  "look": "clay.mjs"
 }

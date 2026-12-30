@@ -1,7 +1,9 @@
 <p align="center">
   <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/banner-hero-phone-dark.svg">
+    <source media="(max-width: 600px)" srcset="docs/assets/banner-hero-phone-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-hero-dark.svg">
-    <img src="docs/assets/banner-hero-light.svg" alt="semgrep-rules: one Semgrep gate for every repository. Shared security rules, pinned by tag, checked so nothing gets worse." width="100%">
+    <img src="docs/assets/banner-hero-light.svg" alt="semgrep-rules: One Semgrep gate for every repository. Shared security rules, pinned by tag, checked so nothing gets worse." width="100%">
   </picture>
 </p>
 
