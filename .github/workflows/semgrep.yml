@@ -13,7 +13,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install semgrep==1.183.0
-      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7
         with:
           install: false
       - run: mise run --skip-tools test
